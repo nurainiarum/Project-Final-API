@@ -3,48 +3,51 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const os = require('os');
 const fs = require('fs');
 const path = require('path');
 
-const server = require('../server');
+process.env.API_KEY = process.env.API_KEY || 'test-api-key';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
 
-const tasksFile = path.join(__dirname, '..', 'data', 'tasks.json');
-const coursesFile = path.join(__dirname, '..', 'data', 'courses.json');
+const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-rest-'));
+const srcDataDir = path.join(__dirname, '..', 'data');
+fs.copyFileSync(path.join(srcDataDir, 'tasks.json'), path.join(tmpDataDir, 'tasks.json'));
+fs.copyFileSync(path.join(srcDataDir, 'courses.json'), path.join(tmpDataDir, 'courses.json'));
+process.env.DATA_DIR = tmpDataDir;
+
+const server = require('../server');
+const { createToken } = require('../src/auth');
 
 let baseUrl;
-let originalTasks;
-let originalCourses;
+let adminToken;
 
 function request(method, reqPath, body = null, rawBody = null) {
   return new Promise((resolve, reject) => {
     const url = new URL(reqPath, baseUrl);
     const payload = rawBody !== null ? rawBody : body !== null ? JSON.stringify(body) : null;
+    const headers = {
+      'x-api-key': process.env.API_KEY,
+      Authorization: `Bearer ${adminToken}`,
+    };
+    if (payload !== null) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
 
-    const req = http.request(
-      url,
-      {
-        method,
-        headers: payload
-          ? {
-              'Content-Type': 'application/json',
-              'Content-Length': Buffer.byteLength(payload),
-            }
-          : {},
-      },
-      (res) => {
-        let raw = '';
-        res.on('data', (chunk) => (raw += chunk));
-        res.on('end', () => {
-          let parsed = raw;
-          try {
-            parsed = JSON.parse(raw);
-          } catch {
-            // biarkan string
-          }
-          resolve({ status: res.statusCode, headers: res.headers, body: parsed });
-        });
-      }
-    );
+    const req = http.request(url, { method, headers }, (res) => {
+      let raw = '';
+      res.on('data', (chunk) => (raw += chunk));
+      res.on('end', () => {
+        let parsed = raw;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          // biarkan string
+        }
+        resolve({ status: res.statusCode, headers: res.headers, body: parsed });
+      });
+    });
 
     req.on('error', reject);
     if (payload !== null) req.write(payload);
@@ -53,8 +56,7 @@ function request(method, reqPath, body = null, rawBody = null) {
 }
 
 test.before(async () => {
-  originalTasks = fs.readFileSync(tasksFile, 'utf8');
-  originalCourses = fs.readFileSync(coursesFile, 'utf8');
+  adminToken = createToken({ id: 'user-admin', username: 'admin', role: 'admin' });
 
   await new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
@@ -66,9 +68,8 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  fs.writeFileSync(tasksFile, originalTasks, 'utf8');
-  fs.writeFileSync(coursesFile, originalCourses, 'utf8');
   await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(tmpDataDir, { recursive: true, force: true });
 });
 
 test('CRUD /v2/courses, duplikat 409, dan proteksi hapus 409', async () => {
