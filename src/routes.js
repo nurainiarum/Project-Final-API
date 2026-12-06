@@ -1,0 +1,17 @@
+'use strict';
+
+const router = require('./router');
+const courses = require('./handlers/courses');
+const tasks = require('./handlers/tasks');
+
+router.add('GET', '/v2/courses', courses.list);
+router.add('GET', '/v2/courses/:id', courses.getById);
+router.add('POST', '/v2/courses', courses.create);
+router.add('PUT', '/v2/courses/:id', courses.update);
+router.add('DELETE', '/v2/courses/:id', courses.remove);
+
+router.add('GET', '/v2/tasks', tasks.list);
+router.add('GET', '/v2/tasks/:id', tasks.getById);
+router.add('POST', '/v2/tasks', tasks.create);
+router.add('PUT', '/v2/tasks/:id', tasks.update);
+router.add('DELETE', '/v2/tasks/:id', tasks.remove);
