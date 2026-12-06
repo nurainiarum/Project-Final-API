@@ -14,5 +14,8 @@
     "nodejs"
   ],
   "author": "Nur'aini Asmaningrum",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "graphql": "^17.1.0"
+  }
 }

@@ -4,7 +4,9 @@ const router = require('./router');
 const auth = require('./handlers/auth');
 const courses = require('./handlers/courses');
 const tasks = require('./handlers/tasks');
+const graphql = require('./graphql');
 
+router.add('POST', '/graphql', graphql.handle);
 router.add('POST', '/v2/auth/login', auth.login);
 
 router.add('GET', '/v2/courses', courses.list);
