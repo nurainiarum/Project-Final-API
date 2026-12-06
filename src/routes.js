@@ -1,8 +1,11 @@
 'use strict';
 
 const router = require('./router');
+const auth = require('./handlers/auth');
 const courses = require('./handlers/courses');
 const tasks = require('./handlers/tasks');
+
+router.add('POST', '/v2/auth/login', auth.login);
 
 router.add('GET', '/v2/courses', courses.list);
 router.add('GET', '/v2/courses/:id', courses.getById);

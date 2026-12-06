@@ -67,7 +67,7 @@ exports.create = async (req, res, params, ctx) => {
   return send(res, 201, { data: newTask }, { Location: `/v2/tasks/${newTask.id}` });
 };
 
-exports.update = async (req, res, params) => {
+exports.update = async (req, res, params, ctx) => {
   let body;
   try {
     body = await readBody(req);
@@ -81,12 +81,16 @@ exports.update = async (req, res, params) => {
     return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
   }
 
+  const current = tasks[index];
+  if (ctx && ctx.role === 'mahasiswa' && String(current.ownerId) !== String(ctx.userId)) {
+    return send(res, 403, { error: 'Anda tidak berhak mengubah tugas milik pengguna lain' });
+  }
+
   const errors = validateTask(body, true);
   if (errors.length) {
     return send(res, 400, { error: errors.join('; ') });
   }
 
-  const current = tasks[index];
   let nextCourseId = current.courseId;
   if (body.courseId !== undefined) {
     const course = store.read('courses').find((c) => String(c.id) === String(body.courseId));
