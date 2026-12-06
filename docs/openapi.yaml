@@ -1,0 +1,593 @@
+openapi: 3.0.3
+info:
+  title: To-do Manager API — Teknik Informatika Untad
+  version: 2.0.0
+  description: |
+    RESTful API untuk manajemen tugas kuliah per mata kuliah bagi mahasiswa Teknik Informatika Universitas Tadulako.
+    Dilengkapi autentikasi x-api-key + JWT Bearer token, integrasi Nager.Date dan Open-Meteo Palu, serta dukungan versi /v1 (deprecated) dan /v2.
+servers:
+  - url: http://localhost:3000
+    description: Server Lokal Pengembangan
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: API key tidak valid atau tidak disertakan
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: admin
+        password:
+          type: string
+          example: admin123
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        expiresIn:
+          type: integer
+          example: 3600
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+              example: user-admin
+            username:
+              type: string
+              example: admin
+            role:
+              type: string
+              enum: [admin, mahasiswa]
+    Course:
+      type: object
+      required: [id, kode, nama, dosen, semester]
+      properties:
+        id:
+          type: integer
+          example: 1
+        kode:
+          type: string
+          example: F09252013
+        nama:
+          type: string
+          example: Rekayasa API
+        dosen:
+          type: string
+          example: Tim Dosen Rekayasa API
+        semester:
+          type: integer
+          example: 3
+    CourseInput:
+      type: object
+      required: [kode, nama, dosen, semester]
+      properties:
+        kode:
+          type: string
+          example: F09252099
+        nama:
+          type: string
+          example: Pemrograman Web
+        dosen:
+          type: string
+          example: Tim Dosen Web
+        semester:
+          type: integer
+          example: 3
+    DeadlineV2:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          example: '2026-12-25'
+        isHoliday:
+          type: boolean
+          example: false
+        holidayName:
+          type: string
+          nullable: true
+          example: null
+    TaskV1:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+          enum: [low, medium, high]
+        status:
+          type: string
+          enum: [pending, in-progress, done]
+        deadline:
+          type: string
+          nullable: true
+          example: '2026-12-25'
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TaskV2:
+      type: object
+      properties:
+        id:
+          type: string
+        courseId:
+          type: integer
+        ownerId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+          enum: [low, medium, high]
+        status:
+          type: string
+          enum: [pending, in-progress, done]
+        deadline:
+          $ref: '#/components/schemas/DeadlineV2'
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TaskInput:
+      type: object
+      required: [title, courseId]
+      properties:
+        courseId:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Laporan Praktikum API
+        description:
+          type: string
+        priority:
+          type: string
+          enum: [low, medium, high]
+        status:
+          type: string
+          enum: [pending, in-progress, done]
+        deadline:
+          oneOf:
+            - type: string
+              format: date
+            - type: object
+              properties:
+                date:
+                  type: string
+                  format: date
+        tags:
+          type: array
+          items:
+            type: string
+    MetaV2:
+      type: object
+      properties:
+        version:
+          type: string
+          example: v2
+        total:
+          type: integer
+    DeadlineInfoResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            taskId:
+              type: string
+            title:
+              type: string
+            deadline:
+              type: string
+              nullable: true
+            holiday:
+              type: object
+            weather:
+              type: object
+            sources:
+              type: array
+              items:
+                type: string
+        meta:
+          $ref: '#/components/schemas/MetaV2'
+security:
+  - ApiKeyAuth: []
+paths:
+  /v2/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login pengguna dan menghasilkan JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Body tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: API key atau kredensial login salah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v2/courses:
+    get:
+      tags: [Courses]
+      summary: Daftar mata kuliah
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      parameters:
+        - name: semester
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar mata kuliah dalam format { data, meta }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Course'
+                  meta:
+                    $ref: '#/components/schemas/MetaV2'
+        '401':
+          description: API key atau token tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags: [Courses]
+      summary: Tambah mata kuliah baru (khusus admin)
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '201':
+          description: Mata kuliah berhasil dibuat
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Tidak terautentikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role tidak berhak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Kode mata kuliah sudah terdaftar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v2/courses/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Courses]
+      summary: Detail mata kuliah berdasarkan ID
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      responses:
+        '200':
+          description: Detail mata kuliah
+        '401':
+          description: Tidak terautentikasi
+        '404':
+          description: Mata kuliah tidak ditemukan
+    put:
+      tags: [Courses]
+      summary: Perbarui mata kuliah (khusus admin)
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '200':
+          description: Mata kuliah berhasil diperbarui
+        '400':
+          description: Validasi gagal
+        '401':
+          description: Tidak terautentikasi
+        '403':
+          description: Role tidak berhak
+        '404':
+          description: Mata kuliah tidak ditemukan
+        '409':
+          description: Kode mata kuliah bentrok
+    delete:
+      tags: [Courses]
+      summary: Hapus mata kuliah (khusus admin)
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      responses:
+        '200':
+          description: Mata kuliah berhasil dihapus
+        '401':
+          description: Tidak terautentikasi
+        '403':
+          description: Role tidak berhak
+        '404':
+          description: Mata kuliah tidak ditemukan
+        '409':
+          description: Mata kuliah masih digunakan oleh tugas
+  /v2/tasks:
+    get:
+      tags: [Tasks]
+      summary: Daftar tugas versi /v2
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, in-progress, done]
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high]
+        - name: courseId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar tugas dalam format { data, meta }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TaskV2'
+                  meta:
+                    $ref: '#/components/schemas/MetaV2'
+        '401':
+          description: Tidak terautentikasi
+    post:
+      tags: [Tasks]
+      summary: Buat tugas baru
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskInput'
+      responses:
+        '201':
+          description: Tugas berhasil dibuat
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          description: Validasi gagal atau courseId tidak ditemukan
+        '401':
+          description: Tidak terautentikasi
+        '403':
+          description: Role tidak berhak
+  /v2/tasks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Tasks]
+      summary: Detail tugas versi /v2
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      responses:
+        '200':
+          description: Detail tugas
+        '401':
+          description: Tidak terautentikasi
+        '404':
+          description: Tugas tidak ditemukan
+    put:
+      tags: [Tasks]
+      summary: Perbarui tugas (admin atau mahasiswa pemilik)
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskInput'
+      responses:
+        '200':
+          description: Tugas berhasil diperbarui
+        '400':
+          description: Validasi gagal
+        '401':
+          description: Tidak terautentikasi
+        '403':
+          description: Bukan pemilik tugas
+        '404':
+          description: Tugas tidak ditemukan
+    delete:
+      tags: [Tasks]
+      summary: Hapus tugas (khusus admin)
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      responses:
+        '200':
+          description: Tugas berhasil dihapus
+        '401':
+          description: Tidak terautentikasi
+        '403':
+          description: Role tidak berhak
+        '404':
+          description: Tugas tidak ditemukan
+  /v2/tasks/{id}/deadline-info:
+    get:
+      tags: [Tasks]
+      summary: Info hari libur nasional (Nager.Date) dan cuaca Kota Palu (Open-Meteo)
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Info deadline dan fallback Public API
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadlineInfoResponse'
+        '401':
+          description: Tidak terautentikasi
+        '404':
+          description: Tugas tidak ditemukan
+  /v1/tasks:
+    get:
+      tags: [Tasks v1 (Deprecated)]
+      deprecated: true
+      summary: Daftar tugas versi lama /v1
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: priority
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Daftar tugas format lama disertai header Sunset, Deprecation, dan Link
+          headers:
+            Sunset:
+              schema:
+                type: string
+                example: Thu, 31 Dec 2026 23:59:59 GMT
+            Deprecation:
+              schema:
+                type: string
+                example: 'true'
+            Link:
+              schema:
+                type: string
+                example: '</v2/tasks>; rel="successor-version"'
+        '401':
+          description: API key tidak valid
+  /v1/tasks/{id}:
+    get:
+      tags: [Tasks v1 (Deprecated)]
+      deprecated: true
+      summary: Detail tugas versi lama /v1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detail tugas format lama disertai header Sunset
+        '401':
+          description: API key tidak valid
+        '404':
+          description: Tugas tidak ditemukan
