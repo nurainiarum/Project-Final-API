@@ -1,0 +1,512 @@
+{
+  "info": {
+    "_postman_id": "a9d0b4f0-8e2c-4c8d-9b3a-202612060001",
+    "name": "Project Final API (To-do Manager Untad)",
+    "description": "Koleksi pengujian Final Project Rekayasa API (Sub-CPMK 5): Auth, Courses, Tasks, Public API, GraphQL, dan Versioning /v1 & /v2.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "header": [
+    {
+      "key": "x-api-key",
+      "value": "{{apiKey}}"
+    }
+  ],
+  "item": [
+    {
+      "name": "1-Auth",
+      "item": [
+        {
+          "name": "TC-01 Login Admin (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 dan token admin tersimpan', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.token).to.be.a('string');",
+                  "  pm.environment.set('token', json.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUser}}\",\n  \"password\": \"{{adminPass}}\"\n}"
+            },
+            "url": "{{baseUrl}}/v2/auth/login"
+          }
+        },
+        {
+          "name": "TC-02 Login Mahasiswa (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 dan token mahasiswa tersimpan', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.token).to.be.a('string');",
+                  "  pm.environment.set('mhsToken', json.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{mahasiswaUser}}\",\n  \"password\": \"{{mahasiswaPass}}\"\n}"
+            },
+            "url": "{{baseUrl}}/v2/auth/login"
+          }
+        },
+        {
+          "name": "TC-03 Login Password Salah (Negatif - 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login gagal mengembalikan 401', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().error).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUser}}\",\n  \"password\": \"password-salah\"\n}"
+            },
+            "url": "{{baseUrl}}/v2/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2-Courses",
+      "item": [
+        {
+          "name": "TC-04 GET Daftar Courses (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GET /v2/courses mengembalikan data array dan meta', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(json.meta.version).to.eql('v2');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/v2/courses"
+          }
+        },
+        {
+          "name": "TC-05 POST Course oleh Admin (Positif - 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('POST /v2/courses berhasil membuat mata kuliah baru', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.id).to.be.a('number');",
+                  "  pm.environment.set('createdCourseId', String(json.data.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"IF-UJI-{{$timestamp}}\",\n  \"nama\": \"Mata Kuliah Uji Runner\",\n  \"dosen\": \"Tim Dosen Uji\",\n  \"semester\": 5\n}"
+            },
+            "url": "{{baseUrl}}/v2/courses"
+          }
+        },
+        {
+          "name": "TC-06 POST Course oleh Mahasiswa (Negatif - 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mahasiswa ditolak 403 saat membuat course', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{mhsToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"IF-DENIED\",\n  \"nama\": \"Ditolak\",\n  \"dosen\": \"Dosen\",\n  \"semester\": 3\n}"
+            },
+            "url": "{{baseUrl}}/v2/courses"
+          }
+        },
+        {
+          "name": "TC-07 DELETE Course yang Masih Dipakai Task (Negatif - 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hapus course yang masih dipakai ditolak 409 Conflict', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/v2/courses/1"
+          }
+        },
+        {
+          "name": "TC-08 DELETE Course Uji Pembersihan (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Course uji berhasil dihapus kembali', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/v2/courses/{{createdCourseId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3-Tasks",
+      "item": [
+        {
+          "name": "TC-09 GET Tasks Tanpa API Key (Negatif - 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tanpa API key ditolak dengan 401', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/v2/tasks"
+          }
+        },
+        {
+          "name": "TC-10 GET Tasks Tanpa Token (Negatif - 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tanpa Bearer token ditolak dengan 401', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": "{{baseUrl}}/v2/tasks"
+          }
+        },
+        {
+          "name": "TC-11 POST Task Baru oleh Mahasiswa (Positif - 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('POST /v2/tasks berhasil dan deadline berbentuk objek', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.id).to.be.a('string');",
+                  "  pm.expect(json.data.deadline).to.be.an('object');",
+                  "  pm.environment.set('createdTaskId', json.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{mhsToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": 1,\n  \"title\": \"Tugas Uji Runner {{$timestamp}}\",\n  \"priority\": \"high\",\n  \"deadline\": { \"date\": \"2026-12-25\" }\n}"
+            },
+            "url": "{{baseUrl}}/v2/tasks"
+          }
+        },
+        {
+          "name": "TC-12 GET Deadline Info Nager.Date + Open-Meteo (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('deadline-info mengembalikan holiday dan weather', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.holiday).to.be.an('object');",
+                  "  pm.expect(json.data.weather).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{mhsToken}}" }
+            ],
+            "url": "{{baseUrl}}/v2/tasks/{{createdTaskId}}/deadline-info"
+          }
+        },
+        {
+          "name": "TC-13 DELETE Task oleh Mahasiswa (Negatif - 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mahasiswa ditolak 403 saat DELETE task', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{mhsToken}}" }
+            ],
+            "url": "{{baseUrl}}/v2/tasks/{{createdTaskId}}"
+          }
+        },
+        {
+          "name": "TC-14 DELETE Task Uji oleh Admin (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin berhasil menghapus task uji', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/v2/tasks/{{createdTaskId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4-GraphQL",
+      "item": [
+        {
+          "name": "TC-15 POST GraphQL Query Courses & Related Tasks (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Query GraphQL courses mengembalikan data beserta tasks', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.courses).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{ courses { id kode nama tasks { id title } } }\"\n}"
+            },
+            "url": "{{baseUrl}}/graphql"
+          }
+        },
+        {
+          "name": "TC-16 POST GraphQL Query Task by ID (Positif - 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Query GraphQL task(id) mengembalikan related course', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data.task.course.nama).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{ task(id: \\\"task-utama-kelompok1\\\") { id title course { kode nama } } }\"\n}"
+            },
+            "url": "{{baseUrl}}/graphql"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5-v1",
+      "item": [
+        {
+          "name": "TC-17 GET /v1/tasks (Positif - 200 + Header Sunset)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GET /v1/tasks mengembalikan format lama dan header Sunset', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.response.to.have.header('Sunset');",
+                  "  pm.response.to.have.header('Deprecation');",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data[0].deadline).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" }
+            ],
+            "url": "{{baseUrl}}/v1/tasks"
+          }
+        }
+      ]
+    }
+  ]
+}
