@@ -4,6 +4,7 @@ const store = require('../store');
 const { send, readBody } = require('../http-utils');
 const { extractDeadlineDate, validateTask } = require('../validate');
 const { createTask, TaskValidationError } = require('../task-service');
+const { getHoliday, getWeather } = require('../external');
 
 function filterTasks(req) {
   const urlObj = new URL(req.url, 'http://localhost');
@@ -43,6 +44,36 @@ exports.getById = async (req, res, params) => {
     return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
   }
   return send(res, 200, { data: task });
+};
+
+/**
+ * GET /v2/tasks/:id/deadline-info — menggabungkan Nager.Date (hari libur) dan Open-Meteo (cuaca Palu).
+ */
+exports.deadlineInfo = async (req, res, params) => {
+  const task = store.read('tasks').find((t) => t.id === params.id);
+  if (!task) {
+    return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
+  }
+
+  const dateStr = extractDeadlineDate(task.deadline);
+  const [holiday, weather] = await Promise.all([
+    getHoliday(dateStr),
+    getWeather(dateStr),
+  ]);
+
+  return send(res, 200, {
+    data: {
+      taskId: task.id,
+      title: task.title,
+      deadline: dateStr,
+      holiday,
+      weather,
+      sources: [
+        'Nager.Date Public Holiday API (https://date.nager.at)',
+        'Open-Meteo Weather Forecast API (https://open-meteo.com)',
+      ],
+    },
+  });
 };
 
 exports.create = async (req, res, params, ctx) => {
