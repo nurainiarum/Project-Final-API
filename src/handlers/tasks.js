@@ -5,6 +5,7 @@ const { send, readBody } = require('../http-utils');
 const { extractDeadlineDate, validateTask } = require('../validate');
 const { createTask, TaskValidationError } = require('../task-service');
 const { getHoliday, getWeather } = require('../external');
+const { V1_HEADERS, toV1, toV2Task, wrapV2 } = require('../versions');
 
 function filterTasks(req) {
   const urlObj = new URL(req.url, 'http://localhost');
@@ -29,13 +30,46 @@ function filterTasks(req) {
 
 exports.filterTasks = filterTasks;
 
+exports.listV1 = async (req, res) => {
+  const { result, filters } = filterTasks(req);
+  const v1Data = result.map(toV1);
+
+  return send(
+    res,
+    200,
+    {
+      success: true,
+      total: v1Data.length,
+      filters: {
+        status: filters.status,
+        priority: filters.priority,
+      },
+      data: v1Data,
+    },
+    V1_HEADERS
+  );
+};
+
+exports.getByIdV1 = async (req, res, params) => {
+  const task = store.read('tasks').find((t) => t.id === params.id);
+  if (!task) {
+    return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` }, V1_HEADERS);
+  }
+  return send(res, 200, { success: true, data: toV1(task) }, V1_HEADERS);
+};
+
 exports.list = async (req, res) => {
   const { result, filters } = filterTasks(req);
-  return send(res, 200, {
-    data: result,
-    total: result.length,
-    filters,
-  });
+  const v2Data = result.map(toV2Task);
+
+  return send(
+    res,
+    200,
+    wrapV2(v2Data, {
+      total: v2Data.length,
+      filters,
+    })
+  );
 };
 
 exports.getById = async (req, res, params) => {
@@ -43,7 +77,7 @@ exports.getById = async (req, res, params) => {
   if (!task) {
     return send(res, 404, { error: `Tugas dengan id '${params.id}' tidak ditemukan` });
   }
-  return send(res, 200, { data: task });
+  return send(res, 200, wrapV2(toV2Task(task)));
 };
 
 /**
@@ -61,8 +95,10 @@ exports.deadlineInfo = async (req, res, params) => {
     getWeather(dateStr),
   ]);
 
-  return send(res, 200, {
-    data: {
+  return send(
+    res,
+    200,
+    wrapV2({
       taskId: task.id,
       title: task.title,
       deadline: dateStr,
@@ -72,8 +108,8 @@ exports.deadlineInfo = async (req, res, params) => {
         'Nager.Date Public Holiday API (https://date.nager.at)',
         'Open-Meteo Weather Forecast API (https://open-meteo.com)',
       ],
-    },
-  });
+    })
+  );
 };
 
 exports.create = async (req, res, params, ctx) => {
@@ -95,7 +131,12 @@ exports.create = async (req, res, params, ctx) => {
     throw err;
   }
 
-  return send(res, 201, { data: newTask }, { Location: `/v2/tasks/${newTask.id}` });
+  return send(
+    res,
+    201,
+    wrapV2(toV2Task(newTask), { message: 'Tugas berhasil dibuat' }),
+    { Location: `/v2/tasks/${newTask.id}` }
+  );
 };
 
 exports.update = async (req, res, params, ctx) => {
@@ -145,7 +186,11 @@ exports.update = async (req, res, params, ctx) => {
   };
 
   store.write('tasks', tasks);
-  return send(res, 200, { data: tasks[index] });
+  return send(
+    res,
+    200,
+    wrapV2(toV2Task(tasks[index]), { message: 'Tugas berhasil diperbarui' })
+  );
 };
 
 exports.remove = async (req, res, params) => {
@@ -157,5 +202,9 @@ exports.remove = async (req, res, params) => {
 
   const [deleted] = tasks.splice(index, 1);
   store.write('tasks', tasks);
-  return send(res, 200, { message: 'Tugas berhasil dihapus', data: deleted });
+  return send(
+    res,
+    200,
+    wrapV2(toV2Task(deleted), { message: 'Tugas berhasil dihapus' })
+  );
 };

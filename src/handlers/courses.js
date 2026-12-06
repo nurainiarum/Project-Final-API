@@ -3,6 +3,7 @@
 const store = require('../store');
 const { send, readBody } = require('../http-utils');
 const { validateCourse } = require('../validate');
+const { wrapV2 } = require('../versions');
 
 exports.list = async (req, res) => {
   const urlObj = new URL(req.url, 'http://localhost');
@@ -13,10 +14,14 @@ exports.list = async (req, res) => {
     courses = courses.filter((c) => String(c.semester) === String(semesterParam));
   }
 
-  return send(res, 200, {
-    data: courses,
-    total: courses.length,
-  });
+  return send(
+    res,
+    200,
+    wrapV2(courses, {
+      total: courses.length,
+      filters: { semester: semesterParam || null },
+    })
+  );
 };
 
 exports.getById = async (req, res, params) => {
@@ -24,7 +29,7 @@ exports.getById = async (req, res, params) => {
   if (!course) {
     return send(res, 404, { error: `Mata kuliah dengan id '${params.id}' tidak ditemukan` });
   }
-  return send(res, 200, { data: course });
+  return send(res, 200, wrapV2(course));
 };
 
 exports.create = async (req, res) => {
@@ -61,7 +66,12 @@ exports.create = async (req, res) => {
   courses.push(newCourse);
   store.write('courses', courses);
 
-  return send(res, 201, { data: newCourse }, { Location: `/v2/courses/${newCourse.id}` });
+  return send(
+    res,
+    201,
+    wrapV2(newCourse, { message: 'Mata kuliah berhasil dibuat' }),
+    { Location: `/v2/courses/${newCourse.id}` }
+  );
 };
 
 exports.update = async (req, res, params) => {
@@ -103,7 +113,7 @@ exports.update = async (req, res, params) => {
   };
 
   store.write('courses', courses);
-  return send(res, 200, { data: courses[index] });
+  return send(res, 200, wrapV2(courses[index], { message: 'Mata kuliah berhasil diperbarui' }));
 };
 
 exports.remove = async (req, res, params) => {
@@ -123,5 +133,5 @@ exports.remove = async (req, res, params) => {
 
   const [deleted] = courses.splice(index, 1);
   store.write('courses', courses);
-  return send(res, 200, { message: 'Mata kuliah berhasil dihapus', data: deleted });
+  return send(res, 200, wrapV2(deleted, { message: 'Mata kuliah berhasil dihapus' }));
 };
